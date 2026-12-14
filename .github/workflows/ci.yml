@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.15"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked --python ${{ matrix.python }}
+      - run: uv run ruff check .
+      - run: uv run mypy
+      - run: uv run pytest
+      - name: The checker passes on its own skill and the good examples
+        run: uv run python skills/skill-writing-guide/scripts/check_skill.py skills/skill-writing-guide examples/good/pdf-summarizer examples/good/git-changelog examples/good/sql-migrations
+      - name: The checker fails on the bad examples
+        shell: bash
+        run: |
+          for d in examples/bad/*; do
+            if uv run python skills/skill-writing-guide/scripts/check_skill.py "$d"; then echo "$d should have failed"; exit 1; fi
+          done
+      - run: uv run python tools/check_links.py
